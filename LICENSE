@@ -1,0 +1,45 @@
+MIT License
+
+Copyright (c) 2026 xiaoyana (woshixiaoyana@proton.me)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the works covered by this license (see "Scope" below) to deal in them
+without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of them,
+and to permit persons to whom they are furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the covered works.
+
+THE COVERED WORKS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE COVERED WORKS OR THE USE OR OTHER DEALINGS
+IN THE COVERED WORKS.
+
+————————————————————————————————————
+
+《适用范围（Scope）》
+
+本 MIT 许可证仅覆盖 xiaoyana 原创编写的新增代码与修改，主要包括：
+
+· 联机模块的调用层（Pages/PageLink/，陶瓦联机的下载、防火墙配置、
+  进程调用与状态轮询逻辑——不含陶瓦联机本身，其官方二进制依其
+  自身许可分发）；
+· 游戏本体自定义下载源功能（含占位符解析与设置页面）；
+· 协议授权窗口及启动器与原版 PCL 的隔离化改造（注册表、互斥锁、
+  反馈渠道、遥测移除等）；
+· 其他由 xiaoyana 编写的新增文件。
+
+本许可证不涵盖源自 Plain Craft Launcher 2 上游项目的代码（包括
+MeloongCore 与 PCLCS），也不涵盖自 PCL CE（PCL-Community/PCL-CE，
+C#）转写为 VB.NET 的版本设置「游戏资源」相关页面（Pages/PageInstance
+下的存档、截图、Mod 管理、资源包、光影包、投影原理图、服务器等）——
+该部分依 PCL CE 的 Apache License 2.0 许可使用并保留其署名。上游
+代码依根目录 PCL_GUIDE.md 所载《PCL 分发有限许可》与《PCL 存储库
+合理使用指南》授权，其版权归成都瓜皮龙科技有限公司 / 龙腾猫跃
+所有。MeloongCore 依 Apache License 2.0 授权
+（见 MeloongCore/LICENSE.txt）。

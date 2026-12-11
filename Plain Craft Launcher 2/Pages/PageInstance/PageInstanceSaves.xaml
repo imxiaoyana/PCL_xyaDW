@@ -1,0 +1,33 @@
+﻿<!--
+本文件基于 PCL-Community/PCL-CE（Apache License 2.0）的 C# 代码转写
+原作者：PCL Community 及其贡献者  https://github.com/PCL-Community/PCL-CE
+转写：xiaoyana
+上游代码部分依《PCL 分发有限许可》授权（见仓库根目录 PCL_GUIDE.md）。
+-->
+<local:MyPageRight
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL"
+    x:Class="PageInstanceSaves"
+    PanScroll="PanBack" Grid.IsSharedSizeScope="True">
+    <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
+        <StackPanel x:Name="PanMain" Margin="25,10">
+            <local:MyCard Margin="0,15" Title="存档管理">
+                <StackPanel Margin="25,40,25,15">
+                    <Grid Height="35">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Button" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Button" />
+                        </Grid.ColumnDefinitions>
+                        <local:MyButton x:Name="BtnOpenFolder" Text="打开存档文件夹" MinWidth="140" Padding="13,0" Margin="0,0,20,0" />
+                        <local:MyButton x:Name="BtnRefresh" Text="刷新列表" MinWidth="140" Padding="13,0" Grid.Column="1" />
+                    </Grid>
+                </StackPanel>
+            </local:MyCard>
+            <local:MyCard Margin="0,0,0,15" x:Name="PanListBack" Title="世界列表" MinHeight="55">
+                <TextBlock x:Name="LabEmpty" Margin="20,48,18,22" HorizontalAlignment="Center" Text="暂无存档，点击上方按钮打开存档文件夹" Visibility="Collapsed" />
+                <StackPanel Margin="20,44,18,15" x:Name="PanList" VerticalAlignment="Top" />
+            </local:MyCard>
+        </StackPanel>
+    </local:MyScrollViewer>
+</local:MyPageRight>
