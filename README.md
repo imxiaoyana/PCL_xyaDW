@@ -130,6 +130,7 @@ msbuild "Plain Craft Launcher 2.vbproj" -p:Configuration=Release -m
 ├─ PCLCS\                         C# 辅助类库（Java 检测、启动参数、MC 版本解析等）
 ├─ .github\                       GitHub 配置（CI 工作流、Issue 模板、赞助设置）
 ├─ PCL_GUIDE.md                   上游《PCL 分发有限许可》与《存储库合理使用指南》原文
+├─ PCL_xyaDW-用户协议与免责声明.html  完整协议文档（与启动器内嵌授权窗口内容一致，可用浏览器直接打开）
 ├─ LICENSE                        本项目新增代码的 MIT 许可（范围限定，不含上游代码）
 └─ README.md                      本文件
 ```
