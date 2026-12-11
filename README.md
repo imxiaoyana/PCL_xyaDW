@@ -109,26 +109,58 @@ msbuild "Plain Craft Launcher 2.vbproj" -p:Configuration=Release -m
 ```
 
 - 可选环境变量：
-  - `PCL_MS_CLIENT_ID`：微软登录 ClientId（不设置则使用内置默认值）
-  - `PCL_CURSEFORGE_API_KEY`：CurseForge API Key（不设置则 CurseForge 相关下载不可用）
+  - `PCL_MS_CLIENT_ID`：微软登录 ClientId（不设置则微软正版登录不可用，离线登录不受影响）
+  - `PCL_CURSEFORGE_API_KEY`：CurseForge API Key（不设置则 CurseForge 官方源不可用，自动改用镜像源）
 - 仓库中**不包含任何密钥**
 
 ## 目录结构
 
 ```
-├─ Plain Craft Launcher 2.sln     解决方案入口
-├─ Plain Craft Launcher 2\        启动器主工程（VB.NET WPF，全部界面与逻辑）
-│  ├─ FormMain.xaml(.vb)          主窗口与协议授权窗口
-│  ├─ Pages\                      各页面（启动/联机/下载/设置/更多）
-│  ├─ Modules\                    启动、下载、联机、日志、网络等模块
-│  ├─ Controls\                   自定义控件（MyButton/MyCard/MyListItem……）
-│  └─ Images\                     内置图片资源
-├─ MeloongCore\                   龙腾猫跃的公共基础库（Apache 2.0）
-├─ PCLCS\                         辅助类库（Java 检测、启动参数等）
-├─ PCL_GUIDE.md                   上游《PCL 分发有限许可》与合理使用指南
-├─ LICENSE                        本项目新增代码的 MIT 许可（GitHub 侧边栏识别的就是它）
+├─ Plain Craft Launcher 2.sln     解决方案入口（Visual Studio 打开即可加载全部项目）
+├─ Plain Craft Launcher 2\        启动器主工程（VB.NET WPF / .NET Framework 4.8，全部界面与逻辑）
+│  ├─ FormMain.xaml(.vb)          主窗口、标题栏、协议授权窗口（首次启动需同意用户协议）
+│  ├─ Application.xaml(.vb)       应用入口：全局主题、单实例互斥锁（PCL_xyaDW 专用，与原版 PCL 不冲突）
+│  ├─ Pages\                      各页面（见下方说明）
+│  ├─ Modules\                    功能模块（见下方说明）
+│  ├─ Controls\                   自定义控件（MyButton / MyCard / MyListItem / 弹窗……51 个文件）
+│  ├─ Images\                     内置图片资源（Logo、页面图标、鸣谢头像等）
+│  ├─ My Project\                 工程属性（程序集信息、清单）
+│  └─ Resources\                  字体等静态资源
+├─ MeloongCore\                   龙腾猫跃的公共基础库（Apache 2.0，来自 Meloong-Git/MeloongCore 的副本）
+├─ PCLCS\                         C# 辅助类库（Java 检测、启动参数、MC 版本解析等）
+├─ .github\                       GitHub 配置（CI 工作流、Issue 模板、赞助设置）
+├─ PCL_GUIDE.md                   上游《PCL 分发有限许可》与《存储库合理使用指南》原文
+├─ LICENSE                        本项目新增代码的 MIT 许可（范围限定，不含上游代码）
 └─ README.md                      本文件
 ```
+
+**Pages\ —— 各页面**（每页为 xaml + xaml.vb 一对）
+
+| 目录 | 内容 |
+|---|---|
+| `PageLaunch` | 启动页：版本选择、启动按钮、正版 / 离线 / 第三方登录 |
+| `PageLink` | **联机页（xyaDW 新增）**：陶瓦联机调用、状态机轮询、防火墙规则、创建房间指引 |
+| `PageDownload` | 下载页：Mod / 整合包 / 资源包 / 光影包 / 数据包搜索安装 |
+| `PageInstance` | 版本设置：游戏本体、版本管理、**游戏资源分组**（存档 / 截图 / Mod 管理 / 资源包 / 光影包 / 投影原理图 / 服务器，转写自 PCL-CE） |
+| `PageSetup` | 设置页：启动 / 界面 / 下载（含 **游戏本体下载源**，xyaDW 新增）/ 联机 / 系统 |
+| `PageOther` | 更多页：帮助、关于与鸣谢、许可与版权声明、测试（投票） |
+| `PageSelect` / `PageSpeed` | 版本选择浮层与下载速度浮层 |
+
+**Modules\ —— 功能模块**
+
+| 目录/文件 | 内容 |
+|---|---|
+| `Base` | 基础设施：动画系统、日志、注册表设置存储、网络基础 |
+| `Minecraft` | 核心业务：游戏启动（ModLaunch）、资源下载与下载源解析（ModDownload）、版本管理、整合包安装 |
+| `ThirdParty` | 封装的第三方接入 |
+| `ModSecret.vb` | 密钥与标识管理（全部从环境变量读取，仓库不含密钥）、注册表路径隔离 |
+| `ModMain` / `ModEvent` / `ModMusic` / `ModDevelop` | 提示弹窗、事件系统、音乐播放、开发 API |
+
+**MeloongCore\ 内容**：`Shared\` 通用工具（日志、配置、限速 / 重试 Worker、加解密、文件与路径工具、MS Delta 差分）、`Wpf\` WPF 辅助、`Tests\` 单元测试
+
+**PCLCS\ 内容**：`Java.cs` Java 检测、`Launch\` 启动工具（JavaWrapper / LwjglUnsafeAgent）、`Minecraft\` MC 版本解析与安装清单、`Resource\` MC 百科 Wiki 数据
+
+> 每个文件夹内有各自的 README.md，点进去可看详细说明。
 
 ## 署名与致谢
 
