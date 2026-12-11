@@ -4,9 +4,16 @@
 
 独立开发者 **xiaoyana** 基于 [Plain Craft Launcher 2](https://github.com/Meloong-Git/PCL2) 开源代码二次开发的第三方 Minecraft 启动器。
 
+> **代码来源说明**：因作者无过多时间与精力，本项目的**大部分代码由 AI 编写**，作者负责需求设计、审核、测试与整体把控。
+
 > **声明**：本项目是第三方基于 PCL 独立进行二次创作的产物，与原版 PCL、PCL CE 及其开发者龙腾猫跃**没有任何隶属或授权关系**。使用中遇到的任何问题请勿提交至官方仓库，请发送邮件至 **woshixiaoyana@proton.me**（建议附上启动器日志 Log1~5.txt）。
 
 **非 Minecraft 官方产品。未经 MOJANG 或 MICROSOFT 批准，也不与 MOJANG 或 MICROSOFT 关联。**
+
+## ⚠️ 当前限制（等待审批）
+
+- **正版登录暂时不可用**：微软正版登录所需的 Azure 应用正在等待 Mojang 审批，审批通过后将自动恢复。在此之前可以使用**离线登录**正常启动游戏
+- **CurseForge 官方源暂时不可用**：正在等待 CurseForge 审批。**解决方案**：在「设置 → 下载」中把 Mod 下载源切换为**「尽量使用镜像源」**，即可正常搜索和下载 Mod、整合包等资源（镜像源无需 API Key）
 
 ---
 
