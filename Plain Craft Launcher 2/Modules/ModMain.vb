@@ -682,11 +682,12 @@ NextFile:
     ''' 尝试解压内置帮助文件。
     ''' </summary>
     Public Sub HelpTryExtract()
-        If Settings.Get(Of Integer)("SystemHelpVersion") <> VersionCode OrElse Not FileUtils.Exists(PathTemp & "Help\启动器\备份设置.xaml") Then
+        '+1000：标记为 PCL_xyaDW 隔离版帮助库，旧版缓存（含官方专属条目）会被重新解压替换
+        If Settings.Get(Of Integer)("SystemHelpVersion") < VersionCode + 1000 OrElse Not FileUtils.Exists(PathTemp & "Help\启动器\备份设置.xaml") Then
             DirectoryUtils.Delete(PathTemp & "Help")
             ExtractResources(PathTemp & "Cache\Help.zip", "Help")
             FileUtils.ExtractToDirectory(PathTemp & "Cache\Help.zip", PathTemp & "Help")
-            Settings.Set("SystemHelpVersion", VersionCode)
+            Settings.Set("SystemHelpVersion", VersionCode + 1000)
             Logger.Info($"已解压内置帮助文件，目前状态：{FileUtils.Exists(PathTemp + "Help\启动器\备份设置.xaml")}")
         End If
     End Sub
