@@ -141,7 +141,7 @@ Public Module ModUpdate
                 Dim Release = UpdateGetLatest()
                 Dim Tag As String = Release("tag_name").ToString()
                 If Not IsVersionNewer(Tag, VersionBaseName) Then
-                    If Not IsAutoCheck Then Hint($"当前已是最新版本（Beta {VersionBaseName}）")
+                    If Not IsAutoCheck Then Hint($"当前已是最新版本（v{VersionBaseName}）")
                     Return
                 End If
                 Dim AssetUrls = UpdateGetAssetUrls(Release)
@@ -157,7 +157,7 @@ Public Module ModUpdate
                 '自动检查且为「显示提示」模式时，先弹窗询问
                 If IsAutoCheck AndAlso UpdateMode >= 1 Then
                     Dim AskResult As Integer = MyMsgBox(
-                        $"发现新版本：{Tag}（当前版本：Beta {VersionBaseName}）" & vbCrLf & vbCrLf &
+                        $"发现新版本：{Tag}（当前版本：v{VersionBaseName}）" & vbCrLf & vbCrLf &
                         "是否自动下载并安装更新？",
                         "发现更新", "立即下载", "打开发布页", "取消")
                     If AskResult = 1 Then

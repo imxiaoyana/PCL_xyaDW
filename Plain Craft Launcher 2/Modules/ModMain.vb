@@ -1023,7 +1023,7 @@ NextFile:
                 Dim State As Integer = UpdateCheckIsNewest()
                 If State = 1 Then
                     Dim Result As Integer = MyMsgBox(
-                        $"当前版本（Beta {VersionBaseName}）不是最新版本，你遇到的问题可能已被新版本修复。" & vbCrLf &
+                        $"当前版本（v{VersionBaseName}）不是最新版本，你遇到的问题可能已被新版本修复。" & vbCrLf &
                         "请先更新到最新版，若更新后问题依旧再提交 Issues。",
                         "反馈前检查", "立即更新", "仍要提交 Issues", "取消")
                     If Result = 1 Then
