@@ -18,31 +18,49 @@ Public Module ModUpdate
 #Region "版本比较"
 
     ''' <summary>
-    ''' 将版本号字符串（如 v0.5.0、v0.6.1-Beta）解析为整数数组。
+    ''' 将版本号字符串（如 v0.5.0、v0.5.0-beta.5）解析为整数数组和预发布序号。
+    ''' 正式版的预发布序号为 9999，beta.N 为 N，其他后缀视为 0。
     ''' </summary>
-    Private Function ParseVersion(Ver As String) As Integer()
-        Ver = Ver.TrimStart("v"c, "V"c).Split("-"c)(0).Trim
-        Dim Parts As New List(Of Integer)
+    Private Sub ParseVersion(Ver As String, ByRef Parts As Integer(), ByRef BetaNum As Integer)
+        Dim Suffix As String = ""
+        Ver = Ver.TrimStart("v"c, "V"c).Trim
+        If Ver.Contains("-") Then
+            Dim Segments = Ver.Split({"-"c}, 2)
+            Ver = Segments(0)
+            If Segments.Length > 1 Then Suffix = Segments(1)
+        End If
+        Dim PartsList As New List(Of Integer)
         For Each Part In Ver.Split("."c)
-            Dim Num As Integer = 0
             Dim Digits = New String(Part.TakeWhile(Function(c) Char.IsDigit(c)).ToArray())
-            If Digits <> "" AndAlso Integer.TryParse(Digits, Num) Then Parts.Add(Num)
+            Dim Num As Integer = 0
+            If Digits <> "" AndAlso Integer.TryParse(Digits, Num) Then PartsList.Add(Num)
         Next
-        Return Parts.ToArray()
-    End Function
+        Parts = PartsList.ToArray()
+        BetaNum = 9999
+        If Suffix.StartsWithF("beta.") Then
+            Dim Digits = New String(Suffix.Substring(5).TakeWhile(Function(c) Char.IsDigit(c)).ToArray())
+            Dim Num As Integer = 0
+            If Digits <> "" AndAlso Integer.TryParse(Digits, Num) Then BetaNum = Num
+        ElseIf Suffix <> "" Then
+            BetaNum = 0
+        End If
+    End Sub
 
     ''' <summary>
-    ''' 判断 NewVer 是否比 OldVer 更新。
+    ''' 判断 NewVer 是否比 OldVer 更新（含 beta 序号比较，如 v0.5.0-beta.6 &gt; v0.5.0-beta.5 &gt; v0.5.0-beta.4）。
     ''' </summary>
     Private Function IsVersionNewer(NewVer As String, OldVer As String) As Boolean
         Try
-            Dim N = ParseVersion(NewVer), O = ParseVersion(OldVer)
+            Dim N(), O() As Integer
+            Dim NB, OB As Integer
+            ParseVersion(NewVer, N, NB)
+            ParseVersion(OldVer, O, OB)
             For i = 0 To Math.Max(N.Length, O.Length) - 1
                 Dim A = If(i < N.Length, N(i), 0), B = If(i < O.Length, O(i), 0)
                 If A > B Then Return True
                 If A < B Then Return False
             Next
-            Return False
+            Return NB > OB
         Catch ex As Exception
             Logger.Warn(ex, $"版本号解析失败：{NewVer} / {OldVer}")
             Return False
