@@ -118,17 +118,22 @@ Public Module ModUpdate
                 '自动检查时遵循「启动器更新」设置
                 Dim UpdateMode As Integer = Settings.Get(Of Integer)("SystemSystemUpdate")
                 If IsAutoCheck AndAlso UpdateMode = 3 Then Return '关闭更新提示：不自动检查
-                Hint("正在检查更新……")
+                '自动检查全程静默：仅发现新版本时才提示
+                If Not IsAutoCheck Then Hint("正在检查更新……")
                 Dim Release = UpdateGetLatest()
                 Dim Tag As String = Release("tag_name").ToString()
                 If Not IsVersionNewer(Tag, VersionBaseName) Then
-                    Hint($"当前已是最新版本（Beta {VersionBaseName}）")
+                    If Not IsAutoCheck Then Hint($"当前已是最新版本（Beta {VersionBaseName}）")
                     Return
                 End If
                 Dim AssetUrls = UpdateGetAssetUrls(Release)
                 If AssetUrls Is Nothing Then
-                    Hint($"发现新版本 {Tag}，但未找到更新包，请前往发布页手动下载", HintType.Red)
-                    OpenWebsite(RepoReleaseGitHub)
+                    If IsAutoCheck Then
+                        Logger.Info($"发现新版本 {Tag}，但 Release 中未找到更新包")
+                    Else
+                        Hint($"发现新版本 {Tag}，但未找到更新包，请前往发布页手动下载", HintType.Red)
+                        OpenWebsite(RepoReleaseGitHub)
+                    End If
                     Return
                 End If
                 '自动检查且为「显示提示」模式时，先弹窗询问
@@ -149,7 +154,7 @@ Public Module ModUpdate
                 UpdateDownloadAndInstall(AssetUrls)
             Catch ex As Exception
                 Logger.Warn(ex, "检查更新失败")
-                Hint("检查更新失败，请检查网络连接", HintType.Red)
+                If Not IsAutoCheck Then Hint("检查更新失败，请检查网络连接", HintType.Red)
             End Try
         End Sub, "UpdateCheck", ThreadPriority.BelowNormal)
     End Sub
