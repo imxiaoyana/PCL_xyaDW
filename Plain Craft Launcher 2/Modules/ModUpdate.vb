@@ -47,6 +47,20 @@ Public Module ModUpdate
     End Sub
 
     ''' <summary>
+    ''' 比较两个已解析的版本号：1=A 更新，-1=B 更新，0=相同。
+    ''' </summary>
+    Private Function CompareVersion(PartsA As Integer(), BetaA As Integer, PartsB As Integer(), BetaB As Integer) As Integer
+        For i = 0 To Math.Max(PartsA.Length, PartsB.Length) - 1
+            Dim A = If(i < PartsA.Length, PartsA(i), 0), B = If(i < PartsB.Length, PartsB(i), 0)
+            If A > B Then Return 1
+            If A < B Then Return -1
+        Next
+        If BetaA > BetaB Then Return 1
+        If BetaA < BetaB Then Return -1
+        Return 0
+    End Function
+
+    ''' <summary>
     ''' 判断 NewVer 是否比 OldVer 更新（含 beta 序号比较，如 v0.5.0-beta.6 &gt; v0.5.0-beta.5 &gt; v0.5.0-beta.4）。
     ''' </summary>
     Private Function IsVersionNewer(NewVer As String, OldVer As String) As Boolean
@@ -55,12 +69,7 @@ Public Module ModUpdate
             Dim NB, OB As Integer
             ParseVersion(NewVer, N, NB)
             ParseVersion(OldVer, O, OB)
-            For i = 0 To Math.Max(N.Length, O.Length) - 1
-                Dim A = If(i < N.Length, N(i), 0), B = If(i < O.Length, O(i), 0)
-                If A > B Then Return True
-                If A < B Then Return False
-            Next
-            Return NB > OB
+            Return CompareVersion(N, NB, O, OB) > 0
         Catch ex As Exception
             Logger.Warn(ex, $"版本号解析失败：{NewVer} / {OldVer}")
             Return False
@@ -72,13 +81,16 @@ Public Module ModUpdate
 #Region "检查更新"
 
     ''' <summary>
-    ''' 根据「更新源」设置获取最新 Release 信息。
-    ''' 0=优先 GitHub，1=优先 Gitee，2=仅在 GitHub 缓慢时使用 Gitee。
+    ''' 根据「更新源」与「更新范围」设置获取最新 Release 信息。
+    ''' 更新源：0=优先 GitHub，1=优先 Gitee，2=仅在 GitHub 缓慢时使用 Gitee。
+    ''' 更新范围：0=仅正式版（过滤预发布），1=所有版本（含测试版）。
+    ''' 若没有符合范围的 Release，返回 Nothing。
     ''' </summary>
     Private Function UpdateGetLatest() As JObject
-        Const GithubUrl As String = "https://api.github.com/repos/imxiaoyana/PCL_xyaDW/releases/latest"
-        Const GiteeUrl As String = "https://gitee.com/api/v5/repos/imxiaoyana/PCL_xyaDW/releases/latest"
+        Const GithubUrl As String = "https://api.github.com/repos/imxiaoyana/PCL_xyaDW/releases?per_page=20"
+        Const GiteeUrl As String = "https://gitee.com/api/v5/repos/imxiaoyana/PCL_xyaDW/releases"
         Dim Mode As Integer = Settings.Get(Of Integer)("SystemUpdateSource")
+        Dim Channel As Integer = Settings.Get(Of Integer)("SystemUpdateChannel")
         Dim Result As String
         Select Case Mode
             Case 0 '优先 GitHub
@@ -93,14 +105,39 @@ Public Module ModUpdate
                     Result = NetRequestByClientRetry(GiteeUrl, RequireJson:=True)
                 End Try
         End Select
-        Return JObject.Parse(Result)
+        Dim Releases As JArray = JArray.Parse(Result)
+        Dim Best As JObject = Nothing
+        Dim BestParts As Integer() = {}
+        Dim BestBeta As Integer = -1
+        For Each Release In Releases
+            Try
+                If Release("draft") IsNot Nothing AndAlso Release("draft").ToObject(Of Boolean)() Then Continue For '跳过草稿
+                Dim Tag As String = Release("tag_name").ToString()
+                '「仅正式版」：过滤预发布版本（依 prerelease 标记或 tag 中的 beta 后缀）
+                If Channel = 0 Then
+                    Dim IsPrerelease As Boolean = False
+                    If Release("prerelease") IsNot Nothing Then IsPrerelease = Release("prerelease").ToObject(Of Boolean)()
+                    If IsPrerelease OrElse Tag.Contains("-beta") Then Continue For
+                End If
+                Dim Parts As Integer(), BetaNum As Integer
+                ParseVersion(Tag, Parts, BetaNum)
+                If Best Is Nothing OrElse CompareVersion(Parts, BetaNum, BestParts, BestBeta) > 0 Then
+                    Best = Release
+                    BestParts = Parts
+                    BestBeta = BetaNum
+                End If
+            Catch ex As Exception
+                Logger.Warn(ex, "解析单个 Release 失败，已跳过")
+            End Try
+        Next
+        Return Best
     End Function
 
     ''' <summary>
     ''' 从 Release 信息中寻找更新包（PCL_xyaDW*.zip）的下载地址，并派生另一源的地址以实现双源切换。
     ''' </summary>
     Private Function UpdateGetAssetUrls(Release As JObject) As List(Of String)
-        If Release("assets") Is Nothing Then Return Nothing
+        If Release Is Nothing OrElse Release("assets") Is Nothing Then Return Nothing
         Dim Url As String = Nothing, AssetName As String = Nothing
         For Each Asset In Release("assets")
             Dim Name As String = Asset("name").ToString()
@@ -139,6 +176,10 @@ Public Module ModUpdate
                 '自动检查全程静默：仅发现新版本时才提示
                 If Not IsAutoCheck Then Hint("正在检查更新……")
                 Dim Release = UpdateGetLatest()
+                If Release Is Nothing Then '没有符合更新范围的 Release
+                    If Not IsAutoCheck Then Hint($"当前已是最新版本（v{VersionBaseName}）")
+                    Return
+                End If
                 Dim Tag As String = Release("tag_name").ToString()
                 If Not IsVersionNewer(Tag, VersionBaseName) Then
                     If Not IsAutoCheck Then Hint($"当前已是最新版本（v{VersionBaseName}）")
@@ -183,6 +224,7 @@ Public Module ModUpdate
     Friend Function UpdateCheckIsNewest() As Integer
         Try
             Dim Release = UpdateGetLatest()
+            If Release Is Nothing Then Return 0 '没有符合范围的 Release，视为已是最新
             If IsVersionNewer(Release("tag_name").ToString(), VersionBaseName) Then Return 1
             Return 0
         Catch ex As Exception
