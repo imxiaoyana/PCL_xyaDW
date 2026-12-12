@@ -125,6 +125,43 @@ Public Module ModUpdate
         End Sub, "UpdateCheck", ThreadPriority.BelowNormal)
     End Sub
 
+    ''' <summary>
+    ''' 同步检查当前是否为最新版本：0=已是最新，1=有新版本，2=检查失败。
+    ''' </summary>
+    Friend Function UpdateCheckIsNewest() As Integer
+        Try
+            Dim Release = UpdateGetLatest()
+            If IsVersionNewer(Release("tag_name").ToString(), VersionBaseName) Then Return 1
+            Return 0
+        Catch ex As Exception
+            Logger.Warn(ex, "检查更新失败")
+            Return 2
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 自动下载最新更新包并询问安装（供反馈前检查等场景调用）。
+    ''' </summary>
+    Friend Sub UpdateDownloadLatest()
+        RunInNewThread(
+        Sub()
+            Try
+                Hint("正在下载更新……")
+                Dim Release = UpdateGetLatest()
+                Dim AssetUrl = UpdateGetAssetUrl(Release)
+                If AssetUrl Is Nothing Then
+                    Hint("未找到更新包，请前往发布页手动下载", HintType.Red)
+                    OpenWebsite(RepoReleaseGitHub)
+                    Return
+                End If
+                UpdateDownloadAndInstall(AssetUrl)
+            Catch ex As Exception
+                Logger.Warn(ex, "下载更新失败")
+                Hint("下载更新失败，请检查网络连接", HintType.Red)
+            End Try
+        End Sub, "UpdateDownload", ThreadPriority.BelowNormal)
+    End Sub
+
 #End Region
 
 #Region "下载与安装"

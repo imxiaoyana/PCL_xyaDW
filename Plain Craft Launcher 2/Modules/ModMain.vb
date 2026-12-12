@@ -1008,12 +1008,58 @@ NextFile:
             OpenExplorer(Paths.Base & "PCL\Log1.txt")
             Return
         End If
-        If ShowMsgbox AndAlso MyMsgBox("请将问题描述与日志文件（Log1~5.txt）提交至 PCL_xyaDW 的 Issues 页面，我们会尽快处理。" & vbCrLf & "游戏崩溃一般与启动器无关，请不要因为游戏崩溃而提交反馈。",
-            "反馈提交提醒", "打开 GitHub Issues", "打开 Gitee Issues") = 1 Then
-            OpenWebsite(RepoIssuesGitHub)
-        Else
-            OpenWebsite(RepoIssuesGitee)
-        End If
+        If ShowMsgbox Then FeedbackOpenIssues()
+    End Sub
+
+    ''' <summary>
+    ''' 反馈入口：先检查启动器是否为最新版本，是最新版才允许提交 Issues。
+    ''' </summary>
+    Public Sub FeedbackOpenIssues()
+        RunInNewThread(
+        Sub()
+            Try
+                Hint("正在检查启动器是否为最新版本……")
+                Dim State As Integer = UpdateCheckIsNewest()
+                If State = 1 Then
+                    Dim Result As Integer = MyMsgBox(
+                        $"当前版本（Beta {VersionBaseName}）不是最新版本，你遇到的问题可能已被新版本修复。" & vbCrLf &
+                        "请先更新到最新版，若更新后问题依旧再提交 Issues。",
+                        "反馈前检查", "立即更新", "仍要提交 Issues", "取消")
+                    If Result = 1 Then
+                        UpdateDownloadLatest()
+                    ElseIf Result = 2 Then
+                        ShowIssuesDialog()
+                    End If
+                    Return
+                End If
+                If State = 2 Then
+                    Dim Result2 As Integer = MyMsgBox(
+                        "无法确认当前是否为最新版本（检查更新失败）。" & vbCrLf &
+                        "为避免重复反馈已修复的问题，建议先重试检查。",
+                        "反馈前检查", "重试", "仍要提交 Issues")
+                    If Result2 = 1 Then
+                        FeedbackOpenIssues()
+                        Return
+                    End If
+                End If
+                ShowIssuesDialog()
+            Catch ex As Exception
+                Logger.Warn(ex, "反馈前检查失败")
+                ShowIssuesDialog()
+            End Try
+        End Sub, "FeedbackCheck", ThreadPriority.BelowNormal)
+    End Sub
+
+    Private Sub ShowIssuesDialog()
+        Select Case MyMsgBox("PCL_xyaDW 的反馈请通过 Issues 提交，并附上日志文件（Log1~5.txt）。提交前建议先搜索是否已有相同问题。",
+                    "反馈", "打开 GitHub Issues", "打开 Gitee Issues", "打开日志文件夹")
+            Case 1
+                OpenWebsite(RepoIssuesGitHub)
+            Case 2
+                OpenWebsite(RepoIssuesGitee)
+            Case 3
+                OpenExplorer(Paths.Base & "PCL\Log1.txt")
+        End Select
     End Sub
     ''' <summary>
     ''' 在日志中输出系统诊断信息。

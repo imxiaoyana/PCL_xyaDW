@@ -131,15 +131,8 @@ Public Class PageOtherLeft
         e.Handled = True
     End Sub
     Public Shared Sub TryFeedback()
-        Select Case MyMsgBox("PCL_xyaDW 的反馈请通过 Issues 提交，并附上日志文件（Log1~5.txt）。提交前建议先搜索是否已有相同问题。",
-                    "反馈", "打开 GitHub Issues", "打开 Gitee Issues", "打开日志文件夹")
-            Case 1
-                OpenWebsite(RepoIssuesGitHub)
-            Case 2
-                OpenWebsite(RepoIssuesGitee)
-            Case 3
-                OpenExplorer(Paths.Base & "PCL\Log1.txt")
-        End Select
+        '先检查是否为最新版本，是最新版才允许提交 Issues
+        FeedbackOpenIssues()
     End Sub
     Private Sub TryVote(sender As Object, e As RouteEventArgs) Handles ItemVote.Changed
         If Not ItemVote.Checked Then Return
