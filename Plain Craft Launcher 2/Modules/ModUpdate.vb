@@ -79,12 +79,16 @@ Public Module ModUpdate
     End Function
 
     ''' <summary>
-    ''' 检查更新（「关于」页按钮与启动时自动检查共用）。若有新版本，自动下载并询问安装。
+    ''' 检查更新（「关于」页按钮与启动时自动检查共用）。若有新版本，按设置自动下载并询问安装。
     ''' </summary>
-    Friend Sub UpdateCheckByButton()
+    ''' <param name="IsAutoCheck">是否为启动时自动检查：会遵循设置页「启动器更新」选项的开关与模式。</param>
+    Friend Sub UpdateCheckByButton(Optional IsAutoCheck As Boolean = False)
         RunInNewThread(
         Sub()
             Try
+                '自动检查时遵循「启动器更新」设置
+                Dim UpdateMode As Integer = Settings.Get(Of Integer)("SystemSystemUpdate")
+                If IsAutoCheck AndAlso UpdateMode = 3 Then Return '关闭更新提示：不自动检查
                 Hint("正在检查更新……")
                 Dim Release = UpdateGetLatest()
                 Dim Tag As String = Release("tag_name").ToString()
@@ -98,7 +102,20 @@ Public Module ModUpdate
                     OpenWebsite(RepoReleaseGitHub)
                     Return
                 End If
-                '发现新版本，自动下载
+                '自动检查且为「显示提示」模式时，先弹窗询问
+                If IsAutoCheck AndAlso UpdateMode >= 1 Then
+                    Dim AskResult As Integer = MyMsgBox(
+                        $"发现新版本：{Tag}（当前版本：Beta {VersionBaseName}）" & vbCrLf & vbCrLf &
+                        "是否自动下载并安装更新？",
+                        "发现更新", "立即下载", "打开发布页", "取消")
+                    If AskResult = 1 Then
+                        UpdateDownloadAndInstall(AssetUrl)
+                    ElseIf AskResult = 2 Then
+                        OpenWebsite(RepoReleaseGitHub)
+                    End If
+                    Return
+                End If
+                '手动检查或「自动下载」模式：直接下载
                 Hint($"发现新版本 {Tag}，正在自动下载……")
                 UpdateDownloadAndInstall(AssetUrl)
             Catch ex As Exception

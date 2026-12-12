@@ -662,8 +662,8 @@ Public Class FormMain
                     Settings.Set("SystemOpenSourceHintShown", True)
                 End If
             End If
-            '自动检查更新（Gitee / GitHub Releases）
-            UpdateCheckByButton()
+            '自动检查更新（Gitee / GitHub Releases，遵循设置页「启动器更新」模式）
+            UpdateCheckByButton(IsAutoCheck:=True)
         End Sub, "初始化", ThreadPriority.Lowest)
 
         Logger.Info($"第三阶段加载用时：{GetTimeMs() - ApplicationStartTick} ms")
