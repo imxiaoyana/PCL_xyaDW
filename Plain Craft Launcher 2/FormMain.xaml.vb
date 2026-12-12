@@ -664,9 +664,47 @@ Public Class FormMain
             End If
             '自动检查更新（Gitee / GitHub Releases，遵循设置页「启动器更新」模式）
             UpdateCheckByButton(IsAutoCheck:=True)
+            '页面预热
+            PagePreheat()
         End Sub, "初始化", ThreadPriority.Lowest)
 
         Logger.Info($"第三阶段加载用时：{GetTimeMs() - ApplicationStartTick} ms")
+    End Sub
+
+    ''' <summary>
+    ''' 页面预热：启动空闲后分帧预实例化常用页面，消除首次点击页面时的卡顿。
+    ''' WPF UI 对象必须在 UI 线程创建，因此以后台线程逐个错峰调度、每帧只构建一个页面。
+    ''' </summary>
+    Private Sub PagePreheat()
+        RunInNewThread(
+        Sub()
+            Try
+                Thread.Sleep(4000) '等待启动动画与首屏加载完成
+                Dim PreheatSteps As New List(Of Action) From {
+                    Sub() If FrmOtherLeft Is Nothing Then FrmOtherLeft = New PageOtherLeft,
+                    Sub() FrmOtherLeft.PageGet(PageSubType.OtherHelp),
+                    Sub() FrmOtherLeft.PageGet(PageSubType.OtherAbout),
+                    Sub() FrmOtherLeft.PageGet(PageSubType.OtherTest),
+                    Sub() If FrmSetupLeft Is Nothing Then FrmSetupLeft = New PageSetupLeft,
+                    Sub() FrmSetupLeft.PageGet(PageSubType.SetupLaunch),
+                    Sub() FrmSetupLeft.PageGet(PageSubType.SetupUI),
+                    Sub() FrmSetupLeft.PageGet(PageSubType.SetupSystem),
+                    Sub() FrmSetupLeft.PageGet(PageSubType.SetupDownload),
+                    Sub() FrmSetupLeft.PageGet(PageSubType.SetupLink),
+                    Sub() If FrmDownloadLeft Is Nothing Then FrmDownloadLeft = New PageDownloadLeft,
+                    Sub() FrmDownloadLeft.PageGet(PageSubType.DownloadInstall),
+                    Sub() FrmDownloadLeft.PageGet(PageSubType.DownloadMod),
+                    Sub() If FrmLinkMain Is Nothing Then FrmLinkMain = New PageLinkMain
+                }
+                For Each PreheatStep In PreheatSteps
+                    RunInUiWait(PreheatStep)
+                    Thread.Sleep(600) '错峰：每帧只处理一个页面，避免集中卡顿
+                Next
+                Logger.Info($"页面预热完成，共预构建 {PreheatSteps.Count} 个页面")
+            Catch ex As Exception
+                Logger.Warn(ex, "页面预热失败")
+            End Try
+        End Sub, "PagePreheat", ThreadPriority.Lowest)
     End Sub
     '根据打开次数触发的事件
     Private Sub RunCountSub()
