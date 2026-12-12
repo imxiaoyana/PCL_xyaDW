@@ -131,12 +131,14 @@ Public Class PageOtherLeft
         e.Handled = True
     End Sub
     Public Shared Sub TryFeedback()
-        Select Case MyMsgBox("PCL_xyaDW 的反馈请发送邮件至 woshixiaoyana@proton.me，并附上日志文件（Log1~5.txt）。" & vbCrLf & "你可以点击下方按钮打开日志文件夹，或复制邮箱地址。",
-                    "反馈", "打开日志文件夹", "复制邮箱地址", "取消")
+        Select Case MyMsgBox("PCL_xyaDW 的反馈请通过 Issues 提交，并附上日志文件（Log1~5.txt）。提交前建议先搜索是否已有相同问题。",
+                    "反馈", "打开 GitHub Issues", "打开 Gitee Issues", "打开日志文件夹")
             Case 1
-                Feedback(True, False)
+                OpenWebsite(RepoIssuesGitHub)
             Case 2
-                ClipboardSet("woshixiaoyana@proton.me")
+                OpenWebsite(RepoIssuesGitee)
+            Case 3
+                OpenExplorer(Paths.Base & "PCL\Log1.txt")
         End Select
     End Sub
     Private Sub TryVote(sender As Object, e As RouteEventArgs) Handles ItemVote.Changed
@@ -145,7 +147,7 @@ Public Class PageOtherLeft
         e.Handled = True
     End Sub
     Public Shared Sub TryVote()
-        MyMsgBox("PCL_xyaDW 暂未开放新功能投票，欢迎通过反馈邮箱分享你的想法！", "新功能投票")
+        MyMsgBox("PCL_xyaDW 暂未开放新功能投票，欢迎通过 Issues 分享你的想法！", "新功能投票")
     End Sub
 
 End Class

@@ -662,6 +662,8 @@ Public Class FormMain
                     Settings.Set("SystemOpenSourceHintShown", True)
                 End If
             End If
+            '自动检查更新（Gitee / GitHub Releases）
+            UpdateCheckByButton()
         End Sub, "初始化", ThreadPriority.Lowest)
 
         Logger.Info($"第三阶段加载用时：{GetTimeMs() - ApplicationStartTick} ms")
@@ -834,7 +836,7 @@ Public Class FormMain
         If ReturnCode = ProcessReturnValues.Exception Then
             If Not IsLogShown Then
                 FeedbackInfo()
-                Logger.Info("请在反馈邮箱 woshixiaoyana@proton.me 提交 PCL_xyaDW 的错误报告（附上本日志），以便于作者解决此问题！")
+                Logger.Info($"请在 PCL_xyaDW 的 Issues 页面提交错误报告（附上本日志）：{RepoIssuesGitHub}")
                 IsLogShown = True
                 StartProcess(Paths.Base & "PCL\Log1.txt")
             End If

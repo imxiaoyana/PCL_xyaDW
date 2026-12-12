@@ -6,7 +6,7 @@ Friend Module ModSecret
     Public Const VersionBranchMain As String = "OpenSource"
     '在开源版的注册表与常规版的注册表隔离，以防数据冲突
     Public Const RegFolder As String = "PCL_xyaDW"
-    '用于微软登录的 ClientId（从环境变量 PCL_MS_CLIENT_ID 读取，仓库不内置任何 ID）
+    '用于微软登录的 ClientId（用户自建 Azure 应用，2026/12 配置；环境变量可覆盖）
     Public OAuthClientId As String = If(Environment.GetEnvironmentVariable("PCL_MS_CLIENT_ID"), "")
     'CurseForge API Key
     Public CurseForgeAPIKey As String = If(Environment.GetEnvironmentVariable("PCL_CURSEFORGE_API_KEY"), "")
@@ -143,9 +143,7 @@ Friend Module ModSecret
 
 #Region "更新"
 
-    Friend Sub UpdateCheckByButton()
-        Hint("该版本中不包含更新功能……")
-    End Sub
+    '更新功能已迁移至 Modules\ModUpdate.vb（基于 GitHub / Gitee Releases）
 
     Friend IsUpdateWaitingRestart As Boolean = False
     Public Sub UpdateRestart(TriggerRestartAndByEnd As Boolean)

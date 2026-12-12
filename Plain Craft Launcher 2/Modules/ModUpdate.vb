@@ -1,0 +1,176 @@
+Imports System.IO
+Imports System.IO.Compression
+Imports System.Text
+
+''' <summary>
+''' PCL_xyaDW 更新检查：从 Gitee / GitHub 的 Releases 获取最新版本，自动下载并安装更新。
+''' </summary>
+Public Module ModUpdate
+
+#Region "仓库信息"
+
+    Public Const RepoIssuesGitHub As String = "https://github.com/imxiaoyana/PCL_xyaDW/issues"
+    Public Const RepoIssuesGitee As String = "https://gitee.com/imxiaoyana/PCL_xyaDW/issues"
+    Public Const RepoReleaseGitHub As String = "https://github.com/imxiaoyana/PCL_xyaDW/releases/latest"
+
+#End Region
+
+#Region "版本比较"
+
+    ''' <summary>
+    ''' 将版本号字符串（如 v0.5.0、v0.6.1-Beta）解析为整数数组。
+    ''' </summary>
+    Private Function ParseVersion(Ver As String) As Integer()
+        Ver = Ver.TrimStart("v"c, "V"c).Split("-"c)(0).Trim
+        Dim Parts As New List(Of Integer)
+        For Each Part In Ver.Split("."c)
+            Dim Num As Integer = 0
+            Dim Digits = New String(Part.TakeWhile(Function(c) Char.IsDigit(c)).ToArray())
+            If Digits <> "" AndAlso Integer.TryParse(Digits, Num) Then Parts.Add(Num)
+        Next
+        Return Parts.ToArray()
+    End Function
+
+    ''' <summary>
+    ''' 判断 NewVer 是否比 OldVer 更新。
+    ''' </summary>
+    Private Function IsVersionNewer(NewVer As String, OldVer As String) As Boolean
+        Try
+            Dim N = ParseVersion(NewVer), O = ParseVersion(OldVer)
+            For i = 0 To Math.Max(N.Length, O.Length) - 1
+                Dim A = If(i < N.Length, N(i), 0), B = If(i < O.Length, O(i), 0)
+                If A > B Then Return True
+                If A < B Then Return False
+            Next
+            Return False
+        Catch ex As Exception
+            Logger.Warn(ex, $"版本号解析失败：{NewVer} / {OldVer}")
+            Return False
+        End Try
+    End Function
+
+#End Region
+
+#Region "检查更新"
+
+    ''' <summary>
+    ''' 获取最新 Release 信息（Gitee 优先，GitHub 备用）。
+    ''' </summary>
+    Private Function UpdateGetLatest() As JObject
+        Dim Result As String = NetRequestByClientRetry(
+            "https://gitee.com/api/v5/repos/imxiaoyana/PCL_xyaDW/releases/latest",
+            BackupUrl:="https://api.github.com/repos/imxiaoyana/PCL_xyaDW/releases/latest",
+            RequireJson:=True)
+        Return JObject.Parse(Result)
+    End Function
+
+    ''' <summary>
+    ''' 从 Release 信息中寻找更新包（PCL_xyaDW*.zip）的下载地址。
+    ''' </summary>
+    Private Function UpdateGetAssetUrl(Release As JObject) As String
+        If Release("assets") Is Nothing Then Return Nothing
+        For Each Asset In Release("assets")
+            Dim Name As String = Asset("name").ToString()
+            If Name.StartsWithF("PCL_xyaDW") AndAlso Name.EndsWithF(".zip") Then
+                Return Asset("browser_download_url").ToString()
+            End If
+        Next
+        Return Nothing
+    End Function
+
+    ''' <summary>
+    ''' 检查更新（「关于」页按钮与启动时自动检查共用）。若有新版本，自动下载并询问安装。
+    ''' </summary>
+    Friend Sub UpdateCheckByButton()
+        RunInNewThread(
+        Sub()
+            Try
+                Hint("正在检查更新……")
+                Dim Release = UpdateGetLatest()
+                Dim Tag As String = Release("tag_name").ToString()
+                If Not IsVersionNewer(Tag, VersionBaseName) Then
+                    Hint($"当前已是最新版本（Beta {VersionBaseName}）")
+                    Return
+                End If
+                Dim AssetUrl = UpdateGetAssetUrl(Release)
+                If AssetUrl Is Nothing Then
+                    Hint($"发现新版本 {Tag}，但未找到更新包，请前往发布页手动下载", HintType.Red)
+                    OpenWebsite(RepoReleaseGitHub)
+                    Return
+                End If
+                '发现新版本，自动下载
+                Hint($"发现新版本 {Tag}，正在自动下载……")
+                UpdateDownloadAndInstall(AssetUrl)
+            Catch ex As Exception
+                Logger.Warn(ex, "检查更新失败")
+                Hint("检查更新失败，请检查网络连接", HintType.Red)
+            End Try
+        End Sub, "UpdateCheck", ThreadPriority.BelowNormal)
+    End Sub
+
+#End Region
+
+#Region "下载与安装"
+
+    ''' <summary>
+    ''' 下载更新包并解压，随后询问是否立即安装重启。
+    ''' </summary>
+    Private Sub UpdateDownloadAndInstall(AssetUrl As String)
+        Dim ZipPath As String = PathTemp & "PCL_xyaDW-Update.zip"
+        Dim NewExePath As String = PathTemp & "PCL_xyaDW-Update.exe"
+        NetDownloadByLoader({AssetUrl}, ZipPath)
+        If Not File.Exists(ZipPath) OrElse New FileInfo(ZipPath).Length < 1024 * 1024 Then
+            Throw New Exception("下载的更新包异常，请前往发布页手动下载")
+        End If
+        '解压更新包中的 exe
+        Using Fs As New FileStream(ZipPath, FileMode.Open)
+            Using Archive As New ZipArchive(Fs)
+                Dim Entry = Archive.Entries.FirstOrDefault(Function(e) e.Name.EndsWithF(".exe"))
+                If Entry Is Nothing Then Throw New Exception("更新包中未找到主程序文件")
+                Using EntryStream = Entry.Open()
+                    Using Target As New FileStream(NewExePath, FileMode.Create)
+                        EntryStream.CopyTo(Target)
+                    End Using
+                End Using
+            End Using
+        End Using
+        Hint("更新下载完成")
+        Dim Result As Integer = MyMsgBox(
+            $"新版本已下载完成（{New FileInfo(NewExePath).Length / 1024 / 1024:F1} MB）。" & vbCrLf &
+            "是否立即安装并重启启动器？",
+            "更新安装", "立即安装", "稍后再说")
+        If Result <> 1 Then
+            Hint("更新包已保存，可随时在「关于与鸣谢 → 检查更新」中安装")
+            Return
+        End If
+        UpdateInstall(NewExePath, ZipPath)
+    End Sub
+
+    ''' <summary>
+    ''' 通过脚本等待当前进程退出，替换主程序并重启。
+    ''' </summary>
+    Private Sub UpdateInstall(NewExePath As String, ZipPath As String)
+        Dim BatPath As String = PathTemp & "PCL_xyaDW-Update.bat"
+        Dim Pid As Integer = Process.GetCurrentProcess().Id
+        Dim BatContent As String =
+            "@echo off" & vbCrLf &
+            ":wait" & vbCrLf &
+            $"tasklist /FI ""PID eq {Pid}"" | find ""{Pid}"" >nul" & vbCrLf &
+            "if not errorlevel 1 (" & vbCrLf &
+            "  timeout /t 1 /nobreak >nul" & vbCrLf &
+            "  goto wait" & vbCrLf &
+            ")" & vbCrLf &
+            $"copy /y ""{NewExePath}"" ""{PathExe}"" >nul" & vbCrLf &
+            $"start """" ""{PathExe}""" & vbCrLf &
+            $"del /q ""{NewExePath}""" & vbCrLf &
+            $"del /q ""{ZipPath}""" & vbCrLf &
+            "del /q ""%~f0"""
+        '以系统默认编码（GBK）写入，避免中文路径乱码
+        File.WriteAllText(BatPath, BatContent, Encoding.GetEncoding(936))
+        Process.Start(New ProcessStartInfo("cmd.exe", "/c """ & BatPath & """") With {.CreateNoWindow = True, .UseShellExecute = False})
+        RunInUi(Sub() FrmMain.EndProgram(False))
+    End Sub
+
+#End Region
+
+End Module
