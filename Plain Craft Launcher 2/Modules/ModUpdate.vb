@@ -54,28 +54,57 @@ Public Module ModUpdate
 #Region "检查更新"
 
     ''' <summary>
-    ''' 获取最新 Release 信息（Gitee 优先，GitHub 备用）。
+    ''' 根据「更新源」设置获取最新 Release 信息。
+    ''' 0=优先 GitHub，1=优先 Gitee，2=仅在 GitHub 缓慢时使用 Gitee。
     ''' </summary>
     Private Function UpdateGetLatest() As JObject
-        Dim Result As String = NetRequestByClientRetry(
-            "https://gitee.com/api/v5/repos/imxiaoyana/PCL_xyaDW/releases/latest",
-            BackupUrl:="https://api.github.com/repos/imxiaoyana/PCL_xyaDW/releases/latest",
-            RequireJson:=True)
+        Const GithubUrl As String = "https://api.github.com/repos/imxiaoyana/PCL_xyaDW/releases/latest"
+        Const GiteeUrl As String = "https://gitee.com/api/v5/repos/imxiaoyana/PCL_xyaDW/releases/latest"
+        Dim Mode As Integer = Settings.Get(Of Integer)("SystemUpdateSource")
+        Dim Result As String
+        Select Case Mode
+            Case 0 '优先 GitHub
+                Result = NetRequestByClientRetry(GithubUrl, BackupUrl:=GiteeUrl, RequireJson:=True)
+            Case 1 '优先 Gitee
+                Result = NetRequestByClientRetry(GiteeUrl, BackupUrl:=GithubUrl, RequireJson:=True)
+            Case Else '仅在 GitHub 缓慢时使用 Gitee
+                Try
+                    Result = NetRequestByClient(GithubUrl, Timeout:=8000, RequireJson:=True)
+                Catch ex As Exception
+                    Logger.Info("GitHub 更新源响应缓慢或失败，自动改用 Gitee")
+                    Result = NetRequestByClientRetry(GiteeUrl, RequireJson:=True)
+                End Try
+        End Select
         Return JObject.Parse(Result)
     End Function
 
     ''' <summary>
-    ''' 从 Release 信息中寻找更新包（PCL_xyaDW*.zip）的下载地址。
+    ''' 从 Release 信息中寻找更新包（PCL_xyaDW*.zip）的下载地址，并派生另一源的地址以实现双源切换。
     ''' </summary>
-    Private Function UpdateGetAssetUrl(Release As JObject) As String
+    Private Function UpdateGetAssetUrls(Release As JObject) As List(Of String)
         If Release("assets") Is Nothing Then Return Nothing
+        Dim Url As String = Nothing, AssetName As String = Nothing
         For Each Asset In Release("assets")
             Dim Name As String = Asset("name").ToString()
             If Name.StartsWithF("PCL_xyaDW") AndAlso Name.EndsWithF(".zip") Then
-                Return Asset("browser_download_url").ToString()
+                Url = Asset("browser_download_url").ToString()
+                AssetName = Name
+                Exit For
             End If
         Next
-        Return Nothing
+        If Url Is Nothing Then Return Nothing
+        Dim Urls As New List(Of String) From {Url}
+        Try
+            Dim Tag As String = Release("tag_name").ToString()
+            If Url.Contains("github.com") Then
+                Urls.Add($"https://gitee.com/imxiaoyana/PCL_xyaDW/releases/download/{Tag}/{AssetName}")
+            ElseIf Url.Contains("gitee.com") Then
+                Urls.Add($"https://github.com/imxiaoyana/PCL_xyaDW/releases/download/{Tag}/{AssetName}")
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "派生备用下载地址失败，仅使用单一下载源")
+        End Try
+        Return Urls
     End Function
 
     ''' <summary>
@@ -96,8 +125,8 @@ Public Module ModUpdate
                     Hint($"当前已是最新版本（Beta {VersionBaseName}）")
                     Return
                 End If
-                Dim AssetUrl = UpdateGetAssetUrl(Release)
-                If AssetUrl Is Nothing Then
+                Dim AssetUrls = UpdateGetAssetUrls(Release)
+                If AssetUrls Is Nothing Then
                     Hint($"发现新版本 {Tag}，但未找到更新包，请前往发布页手动下载", HintType.Red)
                     OpenWebsite(RepoReleaseGitHub)
                     Return
@@ -109,7 +138,7 @@ Public Module ModUpdate
                         "是否自动下载并安装更新？",
                         "发现更新", "立即下载", "打开发布页", "取消")
                     If AskResult = 1 Then
-                        UpdateDownloadAndInstall(AssetUrl)
+                        UpdateDownloadAndInstall(AssetUrls)
                     ElseIf AskResult = 2 Then
                         OpenWebsite(RepoReleaseGitHub)
                     End If
@@ -117,7 +146,7 @@ Public Module ModUpdate
                 End If
                 '手动检查或「自动下载」模式：直接下载
                 Hint($"发现新版本 {Tag}，正在自动下载……")
-                UpdateDownloadAndInstall(AssetUrl)
+                UpdateDownloadAndInstall(AssetUrls)
             Catch ex As Exception
                 Logger.Warn(ex, "检查更新失败")
                 Hint("检查更新失败，请检查网络连接", HintType.Red)
@@ -148,13 +177,13 @@ Public Module ModUpdate
             Try
                 Hint("正在下载更新……")
                 Dim Release = UpdateGetLatest()
-                Dim AssetUrl = UpdateGetAssetUrl(Release)
-                If AssetUrl Is Nothing Then
+                Dim AssetUrls = UpdateGetAssetUrls(Release)
+                If AssetUrls Is Nothing Then
                     Hint("未找到更新包，请前往发布页手动下载", HintType.Red)
                     OpenWebsite(RepoReleaseGitHub)
                     Return
                 End If
-                UpdateDownloadAndInstall(AssetUrl)
+                UpdateDownloadAndInstall(AssetUrls)
             Catch ex As Exception
                 Logger.Warn(ex, "下载更新失败")
                 Hint("下载更新失败，请检查网络连接", HintType.Red)
@@ -169,10 +198,10 @@ Public Module ModUpdate
     ''' <summary>
     ''' 下载更新包并解压，随后询问是否立即安装重启。
     ''' </summary>
-    Private Sub UpdateDownloadAndInstall(AssetUrl As String)
+    Private Sub UpdateDownloadAndInstall(AssetUrls As List(Of String))
         Dim ZipPath As String = PathTemp & "PCL_xyaDW-Update.zip"
         Dim NewExePath As String = PathTemp & "PCL_xyaDW-Update.exe"
-        NetDownloadByLoader({AssetUrl}, ZipPath)
+        NetDownloadByLoader(AssetUrls, ZipPath)
         If Not File.Exists(ZipPath) OrElse New FileInfo(ZipPath).Length < 1024 * 1024 Then
             Throw New Exception("下载的更新包异常，请前往发布页手动下载")
         End If
